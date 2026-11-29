@@ -17,6 +17,7 @@ import {
   budgetsValidator,
   parentRefValidator,
   placeRefValidator,
+  resumableEndsOf,
   type StepAccessGraph,
   stepMeasurementsValidator,
   taskFileValidator,
@@ -32,6 +33,14 @@ export interface InstalledWorkflow {
 }
 
 const stepsValidator = v.array(v.object({ workflow: v.string(), step: v.string() }))
+
+/** A place of a workflow, as the platform stores it (`step:`, `end:` or `line:`), in words. */
+const placeInWords = (place: string): string =>
+  place.startsWith("step:")
+    ? `in step ${place.slice("step:".length)}`
+    : place.startsWith("end:")
+      ? `waits at its end state "${place.slice("end:".length)}"`
+      : `waiting on line ${place.slice("line:".length)}`
 
 /**
  * The Convex functions of a workforce: the app that installs the components of the workflows it runs. Clients and
@@ -175,7 +184,27 @@ export const workforceFunctions = (input: { readonly module: string; readonly wo
     /** The tasks at one place of a workflow's diagram (a line, a step or an end state), oldest first, a page at a time. */
     tasksAt: queryGeneric({
       args: { workflow: v.string(), place: placeRefValidator, paginationOpts: paginationOptsValidator },
-      handler: (ctx, args) => ctx.runQuery(installed(args.workflow).component.places.tasksAt, args),
+      handler: async (ctx, args) => {
+        const tasks = await ctx.runQuery(installed(args.workflow).component.places.tasksAt, args)
+        const place = args.place
+        const subWorkflow = "step" in place ? installed(args.workflow).definition.graph.steps.find((step) => step.id === place.step)?.workflow : undefined
+        if (subWorkflow === undefined) return tasks
+        // A task in a sub-workflow step says where its tasks there are now, such as parked at an end a change resumes.
+        const child = installed(subWorkflow.name).component
+        const page = []
+        for (const entry of tasks.page) {
+          const children = await ctx.runQuery(installed(args.workflow).component.tasks.subWorkflowTasks, { task: entry.task })
+          const inside: Array<string> = []
+          for (const row of children) {
+            const found = row.task === undefined ? null : await ctx.runQuery(child.tasks.get, { task: row.task })
+            const places: ReadonlyArray<{ readonly startedBy: string; readonly place: string }> = found?.places ?? []
+            const arrival = places.find((flow) => installed(subWorkflow.name).definition.graph.events.some((event) => event.id === flow.startedBy && event.kind !== "change"))
+            inside.push(`${subWorkflow.name}: ${arrival === undefined ? "not started yet" : placeInWords(arrival.place)}`)
+          }
+          page.push(inside.length === 0 ? entry : { ...entry, inside: inside.join("; ") })
+        }
+        return { ...tasks, page }
+      },
     }),
     /**
      * One step's runs, spend, end states and per-task time over the runs that started in `[since, until)`. A
@@ -247,7 +276,16 @@ export const workforceFunctions = (input: { readonly module: string; readonly wo
         listed: v.optional(v.array(v.any())),
         /** Writes to other tasks (`StepOutcome.others`), applied with the run's own result in this one transaction. */
         others: v.optional(
-          v.array(v.object({ workflow: v.string(), task: v.string(), fields: v.optional(v.any()), files: v.optional(v.array(taskFileValidator)), note: v.string() })),
+          v.array(
+            v.object({
+              workflow: v.string(),
+              task: v.string(),
+              fields: v.optional(v.any()),
+              files: v.optional(v.array(taskFileValidator)),
+              note: v.string(),
+              requeue: v.optional(v.object({ event: v.string() })),
+            }),
+          ),
         ),
       },
       returns: v.null(),
@@ -280,6 +318,7 @@ export const workforceFunctions = (input: { readonly module: string; readonly wo
               by: { workflow: args.workflow, step: run.step, task: run.task },
               ...(fields !== undefined ? { fields } : {}),
               ...(files !== undefined ? { files } : {}),
+              ...(other.requeue !== undefined ? { requeue: other.requeue } : {}),
             })
             if (reason !== null) skip(reason)
           }
@@ -377,13 +416,18 @@ export const workforceFunctions = (input: { readonly module: string; readonly wo
         fields: v.any(),
       },
       returns: v.null(),
-      handler: (ctx, args) =>
-        ctx.runMutation(installed(args.parent.workflow).component.tasks.subWorkflowTaskEnded, {
+      handler: async (ctx, args) => {
+        // A child at an end one of its change events resumes is parked, not done: its parent's step waits on.
+        if (resumableEndsOf(installed(args.workflow).definition.graph).has(args.endState)) return null
+        return ctx.runMutation(installed(args.parent.workflow).component.tasks.subWorkflowTaskEnded, {
           flow: args.parent.flow,
           entryIndex: args.parent.entryIndex,
           endState: args.endState,
           fields: args.fields,
-        }),
+          task: args.task,
+          workflow: args.workflow,
+        })
+      },
     }),
   }
 }

@@ -70,5 +70,8 @@ export const components = componentsGeneric() as unknown as {
   listed: import("@jive-sh/workflow-platform/component/_generated/component.js").ComponentApi<"listed">;
   locked: import("@jive-sh/workflow-platform/component/_generated/component.js").ComponentApi<"locked">;
   related: import("@jive-sh/workflow-platform/component/_generated/component.js").ComponentApi<"related">;
+  holdable: import("@jive-sh/workflow-platform/component/_generated/component.js").ComponentApi<"holdable">;
+  holding: import("@jive-sh/workflow-platform/component/_generated/component.js").ComponentApi<"holding">;
+  sender: import("@jive-sh/workflow-platform/component/_generated/component.js").ComponentApi<"sender">;
   gated: import("@jive-sh/workflow-platform/component/_generated/component.js").ComponentApi<"gated">;
 };

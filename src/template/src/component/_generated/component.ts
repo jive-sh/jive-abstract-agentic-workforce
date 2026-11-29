@@ -58,6 +58,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             fields?: any;
             files?: Array<{ name: string; ref: string }>;
             note: string;
+            requeue?: { event: string };
             task: string;
             workflow: string;
           }>;
@@ -172,6 +173,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             fields?: any;
             files?: Array<{ name: string; ref: string }>;
             note: string;
+            requeue?: { event: string };
             task: string;
             workflow: string;
           }>;
@@ -323,6 +325,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             fields?: any;
             files?: Array<{ name: string; ref: string }>;
             note: string;
+            requeue?: { event: string };
             task: string;
             workflow: string;
           }>;

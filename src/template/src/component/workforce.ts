@@ -1,5 +1,5 @@
 import { workforceFunctions } from "jive-abstract-agentic-workforce/src/index"
-import { budgeted, built, echoing, flaky, gated, listed, locked, merging, named, noting, requeued, orderedQueue, priced, raceQueue, related, reviewV1, twoStage, watched } from "../workflows/platform-checks"
+import { budgeted, built, echoing, flaky, gated, holdable, holding, listed, sender, locked, merging, named, noting, requeued, orderedQueue, priced, raceQueue, related, reviewV1, twoStage, watched } from "../workflows/platform-checks"
 import { components } from "./_generated/api"
 
 /** Each workflow this workforce runs, with the component it is installed as. */
@@ -21,6 +21,9 @@ const installed = [
   { definition: listed, component: components.listed },
   { definition: locked, component: components.locked },
   { definition: related, component: components.related },
+  { definition: holdable, component: components.holdable },
+  { definition: holding, component: components.holding },
+  { definition: sender, component: components.sender },
   { definition: gated, component: components.gated },
 ]
 

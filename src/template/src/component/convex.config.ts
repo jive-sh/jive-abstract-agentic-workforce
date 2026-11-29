@@ -6,7 +6,7 @@ import { defineComponent } from "convex/server"
  * workflow component is the platform's engine with its own tables. An organization's Convex app installs the workforce.
  */
 const workforce = defineComponent("workforce")
-for (const name of ["orderedQueue", "budgeted", "review", "raceQueue", "watched", "ticking", "priced", "twoStage", "merging", "built", "named", "echoing", "noting", "requeued", "flaky", "gated", "listed", "locked", "related"]) {
+for (const name of ["orderedQueue", "budgeted", "review", "raceQueue", "watched", "ticking", "priced", "twoStage", "merging", "built", "named", "echoing", "noting", "requeued", "flaky", "gated", "listed", "locked", "related", "holdable", "holding", "sender"]) {
   workforce.use(workflowPlatform, { name })
 }
 

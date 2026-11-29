@@ -550,3 +550,70 @@ export const locked = Workflow.make({
     { from: { step: "check", endState: "done" }, to: { end: "done" } },
   ],
 })
+
+/** A task Decompile-like: it parks at "held" while `hold` is set, until a change to `released` resumes it. */
+const Holdable = TaskSchema.make({ fields: Schema.Struct({ name: Schema.String, hold: Schema.Boolean, released: Schema.Boolean }) })
+
+/** A child that parks: "held" is an end its `release` change event resumes, so a parent's step waits through it. */
+export const holdable = Workflow.make({
+  name: "holdable",
+  task: Holdable,
+  endStates: ["held", "done"],
+  budgets: { agents: 0, cpu: 1 },
+  events: { arrive: { kind: "task" }, release: { kind: "change", field: "released", resumes: "held" } },
+  steps: (step) => ({
+    decide: step.code({
+      endStates: ["held", "done"],
+      run: function* (task) {
+        if (task.fields.hold && !task.fields.released) return { endState: "held" as const }
+        return { endState: "done" as const, fields: { name: `${task.fields.name} decided` } }
+      },
+    }),
+  }),
+  lines: [
+    { from: { event: "arrive" }, to: { step: "decide" } },
+    { from: { event: "release" }, to: { step: "decide" } },
+    { from: { step: "decide", endState: "held" }, to: { end: "held" } },
+    { from: { step: "decide", endState: "done" }, to: { end: "done" } },
+  ],
+})
+
+/** A parent of `holdable`, like Match a function of Decompile: its step waits while the child is held, and `retry` sends it back. */
+export const holding = Workflow.make({
+  name: "holding",
+  task: Holdable,
+  endStates: ["done"],
+  budgets: { agents: 0, cpu: 1 },
+  events: { arrive: { kind: "task" }, retry: { kind: "request" } },
+  steps: (step) => ({ child: step.workflow({ workflow: holdable, returns: ["name"] }) }),
+  lines: [
+    { from: { event: "arrive" }, to: { step: "child" } },
+    { from: { event: "retry" }, to: { step: "child" } },
+    { from: { step: "child", endState: "done" }, to: { end: "done" } },
+  ],
+})
+
+/** Like Composition proof's Send back: a step that sends a `holding` task back through its `retry` event, with why. */
+export const sender = Workflow.make({
+  name: "sender",
+  task: TaskSchema.make({ fields: Schema.Struct({ target: Schema.String }) }),
+  endStates: ["sent"],
+  budgets: { agents: 0, cpu: 1 },
+  events: { arrive: { kind: "task" } },
+  steps: (step) => ({
+    send: step.code({
+      endStates: ["sent"],
+      access: { tasks: { read: [], write: ["holding"] } },
+      run: function* (task) {
+        return {
+          endState: "sent" as const,
+          others: [{ workflow: "holding", taskId: task.fields.target, requeue: { event: "retry" }, note: "its proof failed the composition" }],
+        }
+      },
+    }),
+  }),
+  lines: [
+    { from: { event: "arrive" }, to: { step: "send" } },
+    { from: { step: "send", endState: "sent" }, to: { end: "sent" } },
+  ],
+})
