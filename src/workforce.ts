@@ -267,6 +267,24 @@ export const workforceFunctions = (input: { readonly module: string; readonly wo
       args: { workflow: v.string() },
       handler: (ctx, args) => ctx.runQuery(installed(args.workflow).component.workflows.get, args),
     }),
+    /**
+     * Each installed workflow's budget limits, or null for one not registered, so a worker asks `take` only for steps a
+     * budget can admit (`@jive-sh/workflow-platform` 1.4.2's `WorkerFunctions.budgets`). It reads only the workflow
+     * rows, which change only on registration and `setBudgets`, so Convex answers it from its cache; `installedWorkflows`
+     * reads the task counts too, which every timer tick changes.
+     */
+    budgets: queryGeneric({
+      args: {},
+      handler: async (ctx) => {
+        const rows = []
+        for (const workflow of input.workflows) {
+          const name = workflow.definition.name
+          const registered = await ctx.runQuery(workflow.component.workflows.get, { workflow: name })
+          rows.push({ workflow: name, budgets: registered === null ? null : registered.budgets })
+        }
+        return rows
+      },
+    }),
 
     /**
      * Gives a worker the task that has waited longest in front of any of its steps, across every workflow of the
