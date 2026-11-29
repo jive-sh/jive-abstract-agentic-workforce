@@ -1,0 +1,46 @@
+{
+  "$schema": "./package.schema.json",
+  "license": "MIT",
+  "name": "jive-agentic-example-workforce",
+  "description": "A workforce: a Convex component installing the workflows it runs, which an organization's Convex app installs.",
+  "version": "0.1.0",
+  "type": "module",
+  "peerDependencies": {
+    "@jive-sh/workflow-platform": "^1.1.0",
+    "convex": "^1.51.0",
+    "effect": "^4.1.7",
+    "jive-abstract-agentic-workforce": "0.1.0"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.4",
+    "convex": "1.51.0",
+    "effect": "4.1.7",
+    "typescript": "5.9.3"
+  },
+  "scripts": {
+    "jive:cicd:get-config": "jive-agentic-workforce cicd get-config",
+    "jive:cicd:build": "jive-agentic-workforce cicd build",
+    "jive:cicd:audit": "jive-agentic-workforce cicd audit",
+    "jive:cicd:deploy:plan": "jive-agentic-workforce cicd deploy-plan",
+    "jive:cicd:upload-artifacts": "jive-agentic-workforce cicd upload-artifacts",
+    "jive:cicd:deploy": "jive-agentic-workforce cicd deploy",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "jive": {
+    "cicd": {
+      "deploy": {
+        "verb": "Publish Tag",
+        "branches": {
+          "main": [
+            "latest"
+          ]
+        },
+        "previews": false,
+        "sequentially": true
+      },
+      "runsOnPullRequests": true,
+      "runsOn": "ubuntu-latest",
+      "requiredSecrets": []
+    }
+  }
+}
