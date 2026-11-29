@@ -181,6 +181,42 @@ export const workforceFunctions = (input: { readonly module: string; readonly wo
       args: { workflow: v.string() },
       handler: (ctx, args) => ctx.runQuery(installed(args.workflow).component.workflows.counts, args),
     }),
+    /**
+     * Every workflow the workforce installs, in install order, for an overview of them all: the workflows its steps run,
+     * whether it has agent steps and code steps (which its agent and CPU budgets limit), and, once registered, its
+     * version, its tasks queued on lines and in steps, its tasks at each end state and its budgets with what runs on
+     * them now. A task waiting at an end state counts only there, never also on the line out of it.
+     */
+    installedWorkflows: queryGeneric({
+      args: {},
+      handler: async (ctx) => {
+        const rows = []
+        for (const workflow of input.workflows) {
+          const graph = workflow.definition.graph
+          const name = workflow.definition.name
+          const registered = await ctx.runQuery(workflow.component.workflows.get, { workflow: name })
+          const counts = registered === null ? null : await ctx.runQuery(workflow.component.workflows.counts, { workflow: name })
+          const queuedLines = new Set(graph.lines.filter((line) => !("end" in line.from) && !("end" in line.to)).map((line) => line.id))
+          rows.push({
+            name,
+            runs: graph.steps.flatMap((step) => (step.workflow === undefined ? [] : [step.workflow.name])),
+            usesAgents: graph.steps.some((step) => step.kind === "agent"),
+            usesCode: graph.steps.some((step) => step.kind === "code"),
+            registered:
+              registered === null || counts === null
+                ? null
+                : {
+                    version: registered.version,
+                    queued: counts.lines.filter((line) => queuedLines.has(line.line)).reduce((sum, line) => sum + line.tasks, 0),
+                    inSteps: counts.steps.reduce((sum, step) => sum + step.tasks, 0),
+                    ends: counts.ends,
+                    budgets: counts.budgets,
+                  },
+          })
+        }
+        return rows
+      },
+    }),
     /** The tasks at one place of a workflow's diagram (a line, a step or an end state), oldest first, a page at a time. */
     tasksAt: queryGeneric({
       args: { workflow: v.string(), place: placeRefValidator, paginationOpts: paginationOptsValidator },
