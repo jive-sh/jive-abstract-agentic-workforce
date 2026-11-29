@@ -26,12 +26,12 @@ export const orderedQueue = Workflow.make({
   ],
 })
 
-/** An agent step then a code step: two agents and one CPU between all tasks of the workflow. */
+/** An agent step then a code step: one agent and one CPU between all tasks of the workflow. */
 export const budgeted = Workflow.make({
   name: "budgeted",
   task: Numbered,
   endStates: ["written"],
-  budgets: { agents: 2, cpu: 1 },
+  budgets: { agents: 1, cpu: 1 },
   events: { arrive: { kind: "task" } },
   steps: (step) => ({
     think: step.agent({
@@ -189,7 +189,7 @@ export const priced = Workflow.make({
   name: "priced",
   task: Numbered,
   endStates: ["priced"],
-  budgets: { agents: 10, cpu: 0 },
+  budgets: { agents: 1, cpu: 0 },
   events: { arrive: { kind: "task" } },
   steps: (step) => ({
     price: step.agent({
