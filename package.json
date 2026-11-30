@@ -6,7 +6,7 @@
   "version": "0.1.0",
   "type": "module",
   "peerDependencies": {
-    "@jive-sh/workflow-platform": "^1.4.0",
+    "@jive-sh/workflow-platform": "^1.4.8",
     "convex": "^1.51.0",
     "effect": "^4.1.7",
     "typescript": "^5.9.3"
@@ -16,7 +16,7 @@
     "jive-abstract-abstraction": "0.1.0"
   },
   "devDependencies": {
-    "@jive-sh/workflow-platform": "1.4.0",
+    "@jive-sh/workflow-platform": "1.4.8",
     "@types/bun": "1.4.4",
     "convex": "1.51.0",
     "effect": "4.1.7",

@@ -457,6 +457,10 @@ export const workforceFunctions = (input: { readonly module: string; readonly wo
         const child = installed(args.workflow).component
         const parent = installed(args.parent.workflow).component
         for (const entry of args.entries.slice(0, SUB_WORKFLOW_TASKS_PER_TRANSACTION)) {
+          // The sweep schedules a hook again for an entry it thinks lost (`sweepSubWorkflowTasks`); read in this
+          // transaction, the record says whether the first one made it after all, or the parent has left the step.
+          const recorded = await ctx.runQuery(parent.tasks.subWorkflowTaskOf, { flow: args.parent.flow, entryIndex: entry.entryIndex })
+          if (recorded === null || recorded.task !== undefined) continue
           const task = await ctx.runMutation(child.tasks.create, {
             workflow: args.workflow,
             fields: checkedFields(args.workflow, entry.fields),
@@ -470,6 +474,24 @@ export const workforceFunctions = (input: { readonly module: string; readonly wo
           await ctx.scheduler.runAfter(0, makeFunctionReference<"mutation">(`${input.module}:startSubWorkflowTasks`), { ...args, entries: rest })
         }
         return null
+      },
+    }),
+    /**
+     * Sends again what a sub-workflow step lost, in every workflow with one, each in a transaction of its own: an entry
+     * whose task a timed-out hook never made, or a fan-out whose next batch was lost (the component's
+     * `sweepSubWorkflowSteps`). Only what has waited `olderThanMs` is sent; nothing is made twice. A supervisor runs it
+     * every few minutes.
+     */
+    sweepSubWorkflowTasks: actionGeneric({
+      args: { olderThanMs: v.number() },
+      returns: v.array(v.object({ workflow: v.string(), restarted: v.number(), continued: v.number() })),
+      handler: async (ctx, args) => {
+        const swept = []
+        for (const workflow of input.workflows.filter((w) => w.definition.graph.steps.some((step) => step.workflow !== undefined))) {
+          const result = await ctx.runMutation(workflow.component.tasks.sweepSubWorkflowSteps, { workflow: workflow.definition.name, olderThanMs: args.olderThanMs, upTo: 100 })
+          swept.push({ workflow: workflow.definition.name, ...result })
+        }
+        return swept
       },
     }),
     /** Scheduled by a sub-workflow's component when one of its tasks ends: tells the parent's component. */
