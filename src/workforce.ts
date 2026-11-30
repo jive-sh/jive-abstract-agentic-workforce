@@ -50,6 +50,9 @@ const placeInWords = (place: string): string =>
  * the parent's component. `module` is the app module that exports these functions, so their handles can be made.
  * Task fields are checked against each workflow's task schema here, at the boundary.
  */
+/** How many sub-workflow tasks one transaction makes: each costs two component calls, about 50 ms each on a loaded machine. */
+const SUB_WORKFLOW_TASKS_PER_TRANSACTION = 5
+
 export const workforceFunctions = (input: { readonly module: string; readonly workflows: ReadonlyArray<InstalledWorkflow> }) => {
   const byName = new Map(input.workflows.map((workflow) => [workflow.definition.name, workflow]))
   const installed = (name: string): InstalledWorkflow => {
@@ -437,7 +440,12 @@ export const workforceFunctions = (input: { readonly module: string; readonly wo
       handler: (ctx, args) => ctx.runMutation(installed(args.workflow).component.worker.heartbeat, { run: args.run, leaseMs: args.leaseMs }),
     }),
 
-    /** Scheduled by a parent's component: creates one task in the sub-workflow's component per entry, and tells the parent their ids. */
+    /**
+     * Scheduled by a parent's component: creates one task in the sub-workflow's component per entry, and tells the
+     * parent their ids. A few entries per transaction, the rest scheduled after them: each entry costs two component
+     * calls, and a parent listing every function of a game (2,779 on 2026-11-29) would pass Convex's one-second limit in
+     * one, so none would ever be made.
+     */
     startSubWorkflowTasks: internalMutationGeneric({
       args: {
         parent: v.object({ workflow: v.string(), step: v.string(), task: v.string(), flow: v.string() }),
@@ -448,7 +456,7 @@ export const workforceFunctions = (input: { readonly module: string; readonly wo
       handler: async (ctx, args) => {
         const child = installed(args.workflow).component
         const parent = installed(args.parent.workflow).component
-        for (const entry of args.entries) {
+        for (const entry of args.entries.slice(0, SUB_WORKFLOW_TASKS_PER_TRANSACTION)) {
           const task = await ctx.runMutation(child.tasks.create, {
             workflow: args.workflow,
             fields: checkedFields(args.workflow, entry.fields),
@@ -456,6 +464,10 @@ export const workforceFunctions = (input: { readonly module: string; readonly wo
             parent: { ...args.parent, entryIndex: entry.entryIndex },
           })
           await ctx.runMutation(parent.tasks.recordSubWorkflowTask, { flow: args.parent.flow, entryIndex: entry.entryIndex, task })
+        }
+        const rest = args.entries.slice(SUB_WORKFLOW_TASKS_PER_TRANSACTION)
+        if (rest.length > 0) {
+          await ctx.scheduler.runAfter(0, makeFunctionReference<"mutation">(`${input.module}:startSubWorkflowTasks`), { ...args, entries: rest })
         }
         return null
       },
