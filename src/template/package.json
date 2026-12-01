@@ -6,10 +6,10 @@
   "version": "0.1.0",
   "type": "module",
   "peerDependencies": {
-    "@jive-sh/workflow-platform": "^1.4.0",
+    "@jive-sh/workflow-platform": "^1.5.0",
     "convex": "^1.51.0",
     "effect": "^4.1.7",
-    "jive-abstract-agentic-workforce": "0.1.0"
+    "jive-abstract-agentic-workforce": "0.2.0"
   },
   "devDependencies": {
     "@types/bun": "1.4.4",

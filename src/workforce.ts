@@ -22,6 +22,7 @@ import {
   stepMeasurementsValidator,
   taskFileValidator,
 } from "@jive-sh/workflow-platform"
+import { resourceConnectionValidator, unboundResourceValidator, WorkforceResources } from "./resources"
 import { encodedTaskFields } from "./task-fields"
 
 export { encodedTaskFields } from "./task-fields"
@@ -60,6 +61,7 @@ export const workforceFunctions = (input: { readonly module: string; readonly wo
     if (workflow === undefined) throw new ConvexError({ tag: "WorkflowNotRegistered", message: `workflow ${name} is not installed in this workforce` })
     return workflow
   }
+  const resources = new WorkforceResources(byName)
   const checkedFields = (workflow: string, fields: unknown) => {
     const result = encodedTaskFields({ workflow: installed(workflow).definition, fields })
     if (Result.isFailure(result)) throw new ConvexError({ tag: "InvalidTaskFields", message: result.failure })
@@ -122,11 +124,48 @@ export const workforceFunctions = (input: { readonly module: string; readonly wo
       returns: v.null(),
       handler: (ctx, args) => ctx.runMutation(installed(args.workflow).component.workflows.setBudgets, args),
     }),
+    /**
+     * Makes these the organization's only connections that a resource can be bound to. The organization's deploy calls it
+     * with what Jive's server answers for the deploy's own organization, so another organization's is never among them.
+     */
+    setConnections: mutationGeneric({
+      args: { connections: v.array(resourceConnectionValidator) },
+      returns: v.null(),
+      handler: async (ctx, args) => {
+        await resources.setConnections(ctx, args.connections)
+        return null
+      },
+    }),
+    /** Binds a resource a workflow declares to one resource (`instance`) of one of the organization's connections. */
+    bindResource: mutationGeneric({
+      args: { workflow: v.string(), resource: v.string(), connection: v.string(), instance: v.string() },
+      returns: v.null(),
+      handler: async (ctx, args) => {
+        await resources.bind(ctx, args)
+        return null
+      },
+    }),
+    unbindResource: mutationGeneric({
+      args: { workflow: v.string(), resource: v.string() },
+      returns: v.null(),
+      handler: async (ctx, args) => {
+        await resources.unbind(ctx, args)
+        return null
+      },
+    }),
+    /** Every declared resource that is unbound, with why. A workflow with one, or running one with one, starts nothing. */
+    unboundResources: queryGeneric({
+      args: {},
+      returns: v.array(unboundResourceValidator),
+      handler: async (ctx) => [...(await resources.unbound(ctx))],
+    }),
     createTask: mutationGeneric({
       args: { workflow: v.string(), event: v.optional(v.string()), fields: v.any(), files: v.optional(v.array(taskFileValidator)) },
       returns: v.string(),
-      handler: (ctx, args) =>
-        ctx.runMutation(installed(args.workflow).component.tasks.create, { ...args, fields: checkedFields(args.workflow, args.fields) }),
+      handler: async (ctx, args) => {
+        await resources.refuseUnbound(ctx, args.workflow)
+        return ctx.runMutation(installed(args.workflow).component.tasks.create, { ...args, fields: checkedFields(args.workflow, args.fields) })
+      },
     }),
     /**
      * Sends a task back through one of its workflow's task or request events, from the end state it stopped at, with
@@ -142,6 +181,7 @@ export const workforceFunctions = (input: { readonly module: string; readonly wo
       returns: v.null(),
       handler: async (ctx, args) => {
         const component = installed(args.workflow).component
+        await resources.refuseUnbound(ctx, args.workflow)
         const task = await ctx.runQuery(component.tasks.get, { task: args.task })
         if (task === null) throw new ConvexError({ tag: "TaskNotFound", message: `task ${args.task} of ${args.workflow} does not exist` })
         return ctx.runMutation(component.tasks.requeue, {
@@ -292,6 +332,7 @@ export const workforceFunctions = (input: { readonly module: string; readonly wo
     /**
      * Gives a worker the task that has waited longest in front of any of its steps, across every workflow of the
      * workforce: each component says when its candidate entered its queue, and the oldest is taken, in one transaction.
+     * A workflow with an unbound resource is passed over rather than refused, so the others' tasks are still taken.
      */
     take: mutationGeneric({
       args: { worker: v.string(), steps: stepsValidator, leaseMs: v.number() },
@@ -299,6 +340,7 @@ export const workforceFunctions = (input: { readonly module: string; readonly wo
         let oldest: { readonly workflow: InstalledWorkflow; readonly enteredAt: number } | null = null
         for (const name of new Set(args.steps.map((step) => step.workflow))) {
           const workflow = installed(name)
+          if ((await resources.unboundFor(ctx, name)).length > 0) continue
           const enteredAt = await ctx.runMutation(workflow.component.worker.oldestTakeable, {
             steps: args.steps.filter((step) => step.workflow === name),
           })
@@ -317,7 +359,12 @@ export const workforceFunctions = (input: { readonly module: string; readonly wo
           above.push(...(await ctx.runQuery(parent.tasks.notes, { task: maybeParent.task })))
           maybeParent = (await ctx.runQuery(parent.tasks.get, { task: maybeParent.task }))?.parent
         }
-        return { ...taken, task: { ...taken.task, notes: [...above, ...taken.task.notes].sort((a, b) => a.at - b.at) } }
+        const bound = await resources.boundFor(ctx, { workflow: taken.workflow, step: taken.step })
+        return {
+          ...taken,
+          task: { ...taken.task, notes: [...above, ...taken.task.notes].sort((a, b) => a.at - b.at) },
+          ...(bound !== undefined ? { resources: bound } : {}),
+        }
       },
     }),
     complete: mutationGeneric({

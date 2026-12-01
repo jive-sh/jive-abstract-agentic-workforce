@@ -26,6 +26,27 @@ the implementations.
 - Workers: the machines running steps take tasks through the workforce's `take` and report through `complete`,
   `fail` and `heartbeat` (`WorkflowPlatformClient` in `@jive-sh/workflow-platform/worker/index.js`).
 
+## Resources a workflow depends on
+
+A workflow declares what it works on by provider and type, never by instance:
+`resources: { source: { provider: "git-host", type: "repository" } }`. A step names the ones it uses in
+`access.resources`. The organization binds each name to one resource of one of its connections, and a workflow with an
+unbound one, or running a workflow with one as a step, starts nothing:
+
+- `createTask` and `requeueTask` refuse it (`ResourceUnbound`), naming each unbound resource and why.
+- `take` passes over its steps, so other workflows' tasks are still taken. A task already waiting waits on.
+- A timer's turns and a parent's sub-workflow tasks are still made, and wait. A timer's pile up until it is bound.
+- A step already running when a resource is unbound runs to its end.
+
+Only the organization writes bindings, through four functions it exposes as internal ones: `setConnections` (its own
+connections, replacing the list), `bindResource`, `unbindResource` and `unboundResources`. A binding to a connection
+not in the list, or that provides another provider or type, or to `"*"`, is refused. One whose connection has left the
+list, or whose declaration has changed, counts as unbound. The workforce's `schema.ts` spreads `workforceTables`; a
+workforce none of whose workflows declares a resource needs no table and reads none.
+
+A step's run is given the bindings its access names (`input.resources`): a connection's id, provider, type and
+instance. They are names and give no access. No call uses a connection on a workflow's behalf yet.
+
 ## Making a workforce
 
 `jive create agentic workforce --name <name>` makes `jive-agentic-<name>` at `packages/jive-agentic-<name>` from the

@@ -3,10 +3,10 @@
   "license": "MIT",
   "name": "jive-abstract-agentic-workforce",
   "description": "The Jive abstract a workforce extends: a Convex component that installs the component of each workflow it runs, connects them, and gives their steps to the organization's workers.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "peerDependencies": {
-    "@jive-sh/workflow-platform": "^1.4.8",
+    "@jive-sh/workflow-platform": "^1.5.0",
     "convex": "^1.51.0",
     "effect": "^4.1.7",
     "typescript": "^5.9.3"
@@ -16,7 +16,7 @@
     "jive-abstract-abstraction": "0.1.0"
   },
   "devDependencies": {
-    "@jive-sh/workflow-platform": "1.4.8",
+    "@jive-sh/workflow-platform": "1.5.0",
     "@types/bun": "1.4.4",
     "convex": "1.51.0",
     "effect": "4.1.7",
@@ -25,7 +25,7 @@
   "scripts": {
     "jive:cicd:get-config": "jive-abstraction cicd get-config",
     "jive:cicd:build": "jive-abstraction cicd build",
-    "jive:cicd:audit": "tsc --noEmit -p tsconfig.json",
+    "jive:cicd:audit": "tsc --noEmit -p tsconfig.json && bun test src/resources.test.ts",
     "jive:cicd:deploy:plan": "jive-abstraction cicd deploy-plan",
     "jive:cicd:upload-artifacts": "jive-abstraction cicd upload-artifacts",
     "jive:cicd:deploy": "jive-abstraction cicd deploy",
