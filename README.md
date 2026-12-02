@@ -1,5 +1,10 @@
 # jive-abstract-agentic-workforce
 
+**Retired (2026-12-02).** An organization installs workflows directly: use
+[jive-abstract-organization](https://github.com/jive-sh/jive-abstract-organization), whose `installWorkflows` and
+`workflowFunctions` replace this package. Every version on npm is deprecated and this repository is archived. What
+follows describes the package as it was.
+
 The Jive abstract a workforce extends. A workforce is a Convex component, published as a library, that installs the
 component of each workflow it runs. An organization's Convex app (`jive-abstract-organization`) installs the workforce
 and gives it the implementations of the interfaces its workflows use.
