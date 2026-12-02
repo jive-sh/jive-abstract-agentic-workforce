@@ -3,7 +3,7 @@
   "license": "MIT",
   "name": "jive-abstract-agentic-workforce",
   "description": "The Jive abstract a workforce extends: a Convex component that installs the component of each workflow it runs, connects them, and gives their steps to the organization's workers.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "peerDependencies": {
     "@jive-sh/workflow-platform": "^1.5.0",

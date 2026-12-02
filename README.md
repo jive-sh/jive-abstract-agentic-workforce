@@ -49,9 +49,9 @@ instance. They are names and give no access. No call uses a connection on a work
 
 ## Making a workforce
 
-`jive create agentic workforce --name <name>` makes `jive-agentic-<name>` at `packages/jive-agentic-<name>` from the
-template, a working sample workforce at `src/template/` (`jive-agentic-example-workforce`). The one replacement,
-`"example-workforce": "name"`, names it. The sample's workflows each check one guarantee of the platform (queue
+`jive create agentic workforce --name <name>` makes the package `<name>` at `packages/<name>` from the template, a
+working sample workforce at `src/template/` (`example-workforce`). The one replacement, `"example-workforce": "name"`,
+names it; a workforce is a package of its own, so its name takes no Jive prefix. The sample's workflows each check one guarantee of the platform (queue
 order, budgets, an end state consumed as a queue by a later version, timers, racing workers); a new workforce adds
 its own beside them. `jive create organization` makes the organization that installs it and runs its tests.
 

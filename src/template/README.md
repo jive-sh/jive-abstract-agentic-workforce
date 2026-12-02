@@ -1,4 +1,4 @@
-# jive-agentic-example-workforce
+# example-workforce
 
 A workforce, made with `jive create agentic workforce` from
 [jive-abstract-agentic-workforce](https://github.com/jive-sh/jive-abstract-agentic-workforce). It is a Convex

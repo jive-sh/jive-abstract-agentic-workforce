@@ -1,7 +1,7 @@
 {
   "$schema": "./package.schema.json",
   "license": "MIT",
-  "name": "jive-agentic-example-workforce",
+  "name": "example-workforce",
   "description": "A workforce: a Convex component installing the workflows it runs, which an organization's Convex app installs.",
   "version": "0.1.0",
   "type": "module",
